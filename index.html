@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>背单词助手</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;}
+        body{font-family:"Microsoft YaHei",sans-serif;background:#f0f5f0;color:#333;min-height:100vh;display:flex;flex-direction:column;max-width:480px;margin:0 auto;}
+        /* ===== 顶部 ===== */
+        .header{background:linear-gradient(135deg,#43a047,#2e7d32);color:#fff;padding:16px 20px 12px;text-align:center;position:sticky;top:0;z-index:50;}
+        .header h1{font-size:20px;letter-spacing:2px;}
+        .header .sub{font-size:12px;opacity:0.8;margin-top:2px;}
+        /* ===== Tab 内容区 ===== */
+        .content{flex:1;overflow-y:auto;padding:14px 16px;padding-bottom:70px;}
+        .tab{display:none;}
+        .tab.active{display:block;}
+        /* ===== 底部导航 ===== */
+        .nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;
+            background:#fff;display:flex;border-top:1px solid #e0e0e0;z-index:50;
+            box-shadow:0 -2px 10px rgba(0,0,0,0.06);}
+        .nav-item{flex:1;text-align:center;padding:8px 0 6px;cursor:pointer;transition:color 0.2s;color:#999;}
+        .nav-item.active{color:#43a047;}
+        .nav-item .icon{font-size:22px;display:block;}
+        .nav-item .label{font-size:11px;}
+        /* ===== 卡片 ===== */
+        .card{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px;
+            box-shadow:0 2px 8px rgba(0,0,0,0.05);}
+        /* ===== 按钮 ===== */
+        .btn{padding:10px 20px;border:none;border-radius:8px;font-size:14px;font-weight:bold;
+            cursor:pointer;transition:all 0.2s;}
+        .btn:active{transform:scale(0.97);}
+        .btn-green{background:#43a047;color:#fff;}
+        .btn-green:hover{background:#388e3c;}
+        .btn-outline{background:#fff;color:#43a047;border:2px solid #43a047;}
+        .btn-red{background:#e53935;color:#fff;}
+        .btn-gold{background:#ff9800;color:#fff;}
+        .btn-sm{padding:6px 14px;font-size:12px;}
+        .btn-block{width:100%;display:block;}
+        /* ===== 标签筛选 ===== */
+        .tags{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+        .tag{padding:6px 14px;border-radius:20px;font-size:13px;cursor:pointer;
+            background:#e8f5e9;color:#2e7d32;border:1px solid #c8e6c9;transition:all 0.2s;}
+        .tag.active{background:#43a047;color:#fff;border-color:#43a047;}
+        /* ===== 单词列表 ===== */
+        .word-item{display:flex;align-items:center;padding:12px 14px;border-bottom:1px solid #f0f0f0;
+            cursor:pointer;transition:background 0.2s;}
+        .word-item:hover{background:#f9fdf9;}
+        .word-item .en{font-size:16px;font-weight:bold;color:#2e7d32;width:110px;flex-shrink:0;}
+        .word-item .cn{font-size:14px;color:#555;flex:1;}
+        .word-item .stars{color:#ff9800;font-size:12px;white-space:nowrap;}
+        .word-item-selected{background:#e8f5e9 !important;}
+        .select-bar{position:fixed;bottom:50px;left:50%;transform:translateX(-50%);width:100%;max-width:480px;
+            background:#fff;padding:10px 16px;
+            display:flex;justify-content:space-between;align-items:center;
+            border-top:1px solid #e0e0e0;box-shadow:0 -2px 8px rgba(0,0,0,0.04);z-index:40;}
+        .select-info{font-size:14px;color:#555;}
+        .select-info b{color:#43a047;font-size:16px;}
+        .btn-disabled{opacity:0.4;cursor:not-allowed !important;}
+        /* ===== 学习卡片翻转 ===== */
+        .flashcard-wrap{perspective:800px;margin:20px 0;}
+        .flashcard{width:100%;min-height:280px;position:relative;
+            transform-style:preserve-3d;transition:transform 0.5s;cursor:pointer;}
+        .flashcard.flipped{transform:rotateY(180deg);}
+        .flashcard .face{position:absolute;inset:0;backface-visibility:hidden;
+            border-radius:16px;display:flex;flex-direction:column;align-items:center;
+            justify-content:center;padding:30px;box-shadow:0 4px 20px rgba(0,0,0,0.08);}
+        .flashcard .front{background:linear-gradient(145deg,#e8f5e9,#fff);}
+        .flashcard .back{background:linear-gradient(145deg,#fff8e1,#fff);transform:rotateY(180deg);}
+        .flashcard .word{font-size:36px;font-weight:bold;color:#2e7d32;margin-bottom:10px;}
+        .flashcard .phonetic{font-size:16px;color:#888;margin-bottom:16px;}
+        .flashcard .meaning{font-size:20px;color:#333;text-align:center;line-height:1.6;}
+        .flashcard .example{font-size:14px;color:#666;margin-top:12px;text-align:center;
+            font-style:italic;line-height:1.5;padding:10px;background:rgba(0,0,0,0.02);border-radius:8px;}
+        .flashcard .tap-hint{position:absolute;bottom:14px;font-size:12px;color:#aaa;}
+        /* ===== 学习控制栏 ===== */
+        .learn-ctrl{display:flex;justify-content:center;gap:12px;margin-top:16px;flex-wrap:wrap;}
+        .learn-ctrl .btn{min-width:80px;}
+        .progress-bar{height:6px;background:#e8f5e9;border-radius:3px;margin-bottom:16px;overflow:hidden;}
+        .progress-fill{height:100%;background:linear-gradient(90deg,#43a047,#66bb6a);border-radius:3px;transition:width 0.3s;}
+        .learn-info{display:flex;justify-content:space-between;font-size:13px;color:#888;margin-bottom:6px;}
+        /* ===== 掌握度选择 ===== */
+        .mastery-select{display:flex;gap:8px;margin-top:14px;justify-content:center;}
+        .mastery-btn{width:42px;height:42px;border-radius:50%;border:2px solid #ff9800;
+            background:#fff;cursor:pointer;font-size:18px;transition:all 0.2s;}
+        .mastery-btn:hover{background:#fff3e0;}
+        .mastery-btn.active{background:#ff9800;color:#fff;}
+        /* ===== 测试 ===== */
+        .test-type-select{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;}
+        .test-type-btn{padding:14px;border-radius:12px;border:2px solid #e0e0e0;
+            background:#fff;cursor:pointer;text-align:center;transition:all 0.2s;}
+        .test-type-btn.active{border-color:#43a047;background:#e8f5e9;}
+        .test-type-btn .tt-icon{font-size:28px;display:block;margin-bottom:4px;}
+        .test-type-btn .tt-label{font-size:13px;color:#555;}
+        .question-card{background:#fff;border-radius:16px;padding:28px 20px;text-align:center;
+            box-shadow:0 4px 16px rgba(0,0,0,0.06);margin-bottom:16px;}
+        .question-card .q-label{font-size:13px;color:#888;margin-bottom:8px;}
+        .question-card .q-word{font-size:32px;font-weight:bold;color:#2e7d32;margin-bottom:6px;}
+        .question-card .q-meaning{font-size:18px;color:#555;}
+        .options{display:grid;grid-template-columns:1fr;gap:10px;}
+        .opt-btn{padding:14px 16px;border-radius:12px;border:2px solid #e0e0e0;
+            background:#fff;cursor:pointer;font-size:15px;text-align:left;transition:all 0.2s;}
+        .opt-btn:hover{border-color:#43a047;background:#f1f8f1;}
+        .opt-btn.correct{border-color:#43a047;background:#e8f5e9;color:#2e7d32;font-weight:bold;}
+        .opt-btn.wrong{border-color:#e53935;background:#ffebee;color:#c62828;}
+        .spell-input{width:100%;padding:14px;border:2px solid #e0e0e0;border-radius:12px;
+            font-size:18px;text-align:center;outline:none;transition:border-color 0.2s;}
+        .spell-input:focus{border-color:#43a047;}
+        .spell-input.correct{border-color:#43a047;background:#e8f5e9;}
+        .spell-input.wrong{border-color:#e53935;background:#ffebee;}
+        .spell-check{margin-top:12px;}
+        /* ===== 统计 ===== */
+        .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;}
+        .stat-card{background:#fff;border-radius:12px;padding:16px;text-align:center;
+            box-shadow:0 2px 8px rgba(0,0,0,0.04);}
+        .stat-card .s-num{font-size:32px;font-weight:bold;color:#43a047;}
+        .stat-card .s-label{font-size:13px;color:#888;margin-top:4px;}
+        .stat-card.orange .s-num{color:#ff9800;}
+        .stat-card.blue .s-num{color:#1976d2;}
+        .stat-card.red .s-num{color:#e53935;}
+        .chart-card{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px;
+            box-shadow:0 2px 8px rgba(0,0,0,0.04);}
+        .chart-card h3{font-size:15px;color:#555;margin-bottom:12px;}
+        .bar-chart{display:flex;align-items:flex-end;gap:8px;height:120px;padding-top:10px;}
+        .bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;}
+        .bar{width:100%;border-radius:4px 4px 0 0;transition:height 0.5s;min-height:2px;}
+        .bar-label{font-size:11px;color:#888;}
+        .bar-val{font-size:11px;color:#555;font-weight:bold;}
+        /* ===== 添加单词弹窗 ===== */
+        .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);
+            z-index:100;align-items:center;justify-content:center;}
+        .modal-overlay.show{display:flex;}
+        .modal{background:#fff;border-radius:16px;padding:28px 24px;width:90%;max-width:400px;
+            animation:pop 0.3s ease;}
+        @keyframes pop{from{transform:scale(0.9);opacity:0}to{transform:scale(1);opacity:1}}
+        .modal h2{font-size:20px;color:#333;margin-bottom:16px;text-align:center;}
+        .modal label{display:block;font-size:13px;color:#666;margin-bottom:4px;margin-top:12px;}
+        .modal input,.modal textarea{width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;
+            font-size:14px;outline:none;}
+        .modal input:focus,.modal textarea:focus{border-color:#43a047;}
+        .modal textarea{resize:vertical;min-height:60px;}
+        .modal-btns{display:flex;gap:10px;margin-top:18px;}
+        .modal-btns .btn{flex:1;}
+        /* ===== 空状态 ===== */
+        .empty{text-align:center;padding:40px 20px;color:#aaa;}
+        .empty .e-icon{font-size:48px;margin-bottom:10px;}
+        /* ===== 提示 ===== */
+        .toast{position:fixed;top:80px;left:50%;transform:translateX(-50%);background:#333;
+            color:#fff;padding:10px 24px;border-radius:8px;font-size:14px;z-index:200;
+            opacity:0;transition:opacity 0.3s;pointer-events:none;}
+        .toast.show{opacity:1;}
+        /* ===== 结果反馈 ===== */
+        .result-feedback{text-align:center;padding:20px;font-size:18px;font-weight:bold;
+            border-radius:12px;margin-top:12px;}
+        .result-feedback.correct-fb{background:#e8f5e9;color:#2e7d32;}
+        .result-feedback.wrong-fb{background:#ffebee;color:#c62828;}
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>📖 背单词助手</h1>
+    <div class="sub" id="headerSub">开始你的单词之旅吧</div>
+</div>
+
+<div class="content">
+    <!-- ===== 词库页 ===== -->
+    <div class="tab active" id="tabLib">
+        <div class="tags" id="libTags"></div>
+        <div id="libActions"></div>
+        <div id="libList"></div>
+        <div id="selectBar"></div>
+        <div id="testArea" style="display:none;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <button class="btn btn-outline btn-sm" onclick="resetTest()">← 返回词库</button>
+                <span style="font-size:13px;color:#888;" id="testScore">正确: 0 | 错误: 0</span>
+            </div>
+            <div class="learn-info">
+                <span id="testIdx">第 1 题</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" id="testProg" style="width:0"></div></div>
+            <div id="testContent"></div>
+            <div id="testFeedback"></div>
+            <div style="text-align:center;margin-top:14px;">
+                <button class="btn btn-green" id="testNextBtn" onclick="nextQuestion()" style="display:none;">下一题 →</button>
+            </div>
+        </div>
+        <div id="testResult" style="display:none;"></div>
+    </div>
+
+    <!-- ===== 学习页 ===== -->
+    <div class="tab" id="tabLearn">
+        <div class="tags" id="learnTags"></div>
+        <div class="learn-info">
+            <span id="learnIdx">0 / 0</span>
+            <span id="learnMode">学习模式</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="learnProg" style="width:0"></div></div>
+        <div class="flashcard-wrap">
+            <div class="flashcard" id="flashcard" onclick="flipCard()">
+                <div class="face front">
+                    <div class="word" id="fcWord">abandon</div>
+                    <div class="tap-hint">点击翻转查看释义</div>
+                </div>
+                <div class="face back">
+                    <div class="meaning" id="fcMeaning">v. 放弃；抛弃</div>
+                    <div class="example" id="fcExample">He abandoned his plan.</div>
+                    <div class="tap-hint">点击翻回</div>
+                </div>
+            </div>
+        </div>
+        <div class="learn-ctrl">
+            <button class="btn btn-outline" onclick="learnPrev()">← 上一个</button>
+            <button class="btn btn-outline" onclick="openDict()">📖 查词典</button>
+            <button class="btn btn-outline" onclick="learnNext()">下一个 →</button>
+        </div>
+        <div style="text-align:center;margin-top:14px;font-size:13px;color:#888;">标记掌握度</div>
+        <div class="mastery-select" id="masteryBtns"></div>
+    </div>
+
+</div>
+
+<!-- 底部导航 -->
+<div class="nav">
+    <div class="nav-item active" onclick="switchTab(0)" id="nav0">
+        <span class="icon">📚</span><span class="label">词库</span>
+    </div>
+    <div class="nav-item" onclick="switchTab(1)" id="nav1">
+        <span class="icon">🎴</span><span class="label">学习</span>
+    </div>
+</div>
+
+<!-- 添加单词弹窗 -->
+<div class="modal-overlay" id="addModal">
+    <div class="modal">
+        <h2>添加新单词</h2>
+        <label>英文单词 *</label><input id="addEn" placeholder="例如：apple">
+        <label>中文释义 *</label><input id="addCn" placeholder="例如：苹果">
+        <label>例句</label><textarea id="addEx" placeholder="例如：I eat an apple every day."></textarea>
+        <label>难度</label>
+        <div class="tags" style="margin-top:6px;">
+            <span class="tag active" onclick="setAddLevel(0)" id="al0">初级</span>
+            <span class="tag" onclick="setAddLevel(1)" id="al1">中级</span>
+            <span class="tag" onclick="setAddLevel(2)" id="al2">高级</span>
+        </div>
+        <div class="modal-btns">
+            <button class="btn btn-outline" onclick="closeAddModal()">取消</button>
+            <button class="btn btn-green" onclick="addWord()">添加</button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- 批量添加弹窗 -->
+<div class="modal-overlay" id="batchModal">
+    <div class="modal" style="max-width:440px;">
+        <h2>批量添加单词</h2>
+        <div style="font-size:13px;color:#666;margin-bottom:10px;line-height:1.6;">
+            每行一个单词，支持以下格式：<br>
+            <code style="background:#f5f5f5;padding:2px 6px;border-radius:4px;font-size:12px;">单词 | 释义 | 例句</code><br>
+            <code style="background:#f5f5f5;padding:2px 6px;border-radius:4px;font-size:12px;">单词 | 释义</code><br>
+            例：<code style="background:#f5f5f5;padding:2px 6px;border-radius:4px;font-size:12px;">apple | n. 苹果 | I eat an apple.</code>
+        </div>
+        <label>单词列表</label>
+        <textarea id="batchText" rows="10" placeholder="apple | n. 苹果 | I eat an apple every day.&#10;book | n. 书 | She is reading a book.&#10;happy | adj. 快乐的"></textarea>
+        <label>难度</label>
+        <div class="tags" style="margin-top:6px;">
+            <span class="tag active" onclick="setBatchLevel(0)" id="bl0">初级</span>
+            <span class="tag" onclick="setBatchLevel(1)" id="bl1">中级</span>
+            <span class="tag" onclick="setBatchLevel(2)" id="bl2">高级</span>
+        </div>
+        <div style="font-size:13px;color:#888;margin-top:8px;" id="batchPreview"></div>
+        <div class="modal-btns">
+            <button class="btn btn-outline" onclick="closeBatchModal()">取消</button>
+            <button class="btn btn-green" onclick="batchImport()">导入</button>
+        </div>
+    </div>
+</div>
+
+<!-- 测试类型选择弹窗 -->
+<div class="modal-overlay" id="testTypeModal">
+    <div class="modal">
+        <h2>选择测试类型</h2>
+        <div class="test-type-select" style="margin-top:16px;">
+            <div class="test-type-btn active" onclick="setTestType(0)" id="tt0">
+                <span class="tt-icon">🇬🇧→🇨🇳</span><span class="tt-label">英译中</span>
+            </div>
+            <div class="test-type-btn" onclick="setTestType(1)" id="tt1">
+                <span class="tt-icon">🇨🇳→🇬🇧</span><span class="tt-label">中译英</span>
+            </div>
+            <div class="test-type-btn" onclick="setTestType(2)" id="tt2">
+                <span class="tt-icon">✍️</span><span class="tt-label">拼写测试</span>
+            </div>
+            <div class="test-type-btn" onclick="setTestType(3)" id="tt3">
+                <span class="tt-icon">❓</span><span class="tt-label">判断题</span>
+            </div>
+        </div>
+        <div class="modal-btns">
+            <button class="btn btn-outline" onclick="closeTestTypeModal()">取消</button>
+            <button class="btn btn-green" onclick="confirmStartTest()">开始</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// ==========================================
+//  内置词库
+// ==========================================
+var BUILT_IN = [
+    // 初级 (level=0)
+    {en:"apple",cn:"n. 苹果",ex:"I eat an apple every day.",lv:0},
+    {en:"book",cn:"n. 书；v. 预订",ex:"She is reading a book.",lv:0},
+    {en:"cat",cn:"n. 猫",ex:"The cat is sleeping on the sofa.",lv:0},
+    {en:"dog",cn:"n. 狗",ex:"My dog likes to play in the park.",lv:0},
+    {en:"egg",cn:"n. 鸡蛋",ex:"I had two eggs for breakfast.",lv:0},
+    {en:"fish",cn:"n. 鱼；v. 钓鱼",ex:"We caught a big fish.",lv:0},
+    {en:"good",cn:"adj. 好的",ex:"This is a good idea.",lv:0},
+    {en:"happy",cn:"adj. 快乐的",ex:"She looks happy today.",lv:0},
+    {en:"idea",cn:"n. 主意；想法",ex:"That's a great idea!",lv:0},
+    {en:"job",cn:"n. 工作",ex:"He got a new job.",lv:0},
+    {en:"kind",cn:"adj. 善良的；n. 种类",ex:"She is very kind to everyone.",lv:0},
+    {en:"like",cn:"v. 喜欢",ex:"I like swimming in summer.",lv:0},
+    {en:"love",cn:"v./n. 爱",ex:"I love my family.",lv:0},
+    {en:"mother",cn:"n. 母亲",ex:"My mother is a teacher.",lv:0},
+    {en:"name",cn:"n. 名字",ex:"What is your name?",lv:0},
+    {en:"open",cn:"v. 打开；adj. 开放的",ex:"Please open the door.",lv:0},
+    {en:"people",cn:"n. 人们",ex:"Many people came to the party.",lv:0},
+    {en:"question",cn:"n. 问题",ex:"Do you have any questions?",lv:0},
+    {en:"read",cn:"v. 阅读",ex:"I read books every night.",lv:0},
+    {en:"school",cn:"n. 学校",ex:"The children go to school by bus.",lv:0},
+    {en:"time",cn:"n. 时间",ex:"What time is it now?",lv:0},
+    {en:"water",cn:"n. 水；v. 浇水",ex:"Please give me some water.",lv:0},
+    {en:"year",cn:"n. 年",ex:"I was born in the year 2000.",lv:0},
+    {en:"child",cn:"n. 孩子",ex:"The child is playing outside.",lv:0},
+    {en:"day",cn:"n. 天；日子",ex:"Have a nice day!",lv:0},
+    {en:"food",cn:"n. 食物",ex:"Chinese food is delicious.",lv:0},
+    {en:"friend",cn:"n. 朋友",ex:"She is my best friend.",lv:0},
+    {en:"hand",cn:"n. 手",ex:"Wash your hands before eating.",lv:0},
+    {en:"home",cn:"n. 家",ex:"I want to go home.",lv:0},
+    {en:"learn",cn:"v. 学习",ex:"I want to learn English.",lv:0},
+    {en:"life",cn:"n. 生活；生命",ex:"Life is beautiful.",lv:0},
+    {en:"money",cn:"n. 钱",ex:"I don't have enough money.",lv:0},
+    {en:"need",cn:"v. 需要",ex:"I need your help.",lv:0},
+    {en:"place",cn:"n. 地方",ex:"This is a nice place.",lv:0},
+    {en:"right",cn:"adj. 正确的；n. 权利",ex:"You are right.",lv:0},
+    {en:"say",cn:"v. 说",ex:"What did you say?",lv:0},
+    {en:"think",cn:"v. 想；认为",ex:"I think so.",lv:0},
+    {en:"work",cn:"v./n. 工作",ex:"I have a lot of work to do.",lv:0},
+    {en:"world",cn:"n. 世界",ex:"The world is beautiful.",lv:0},
+    {en:"young",cn:"adj. 年轻的",ex:"She is young and energetic.",lv:0},
+    // 中级 (level=1)
+    {en:"abandon",cn:"v. 放弃；抛弃",ex:"He abandoned his plan.",lv:1},
+    {en:"ability",cn:"n. 能力",ex:"She has the ability to lead.",lv:1},
+    {en:"achieve",cn:"v. 实现；达到",ex:"He achieved his goal.",lv:1},
+    {en:"advantage",cn:"n. 优势；有利条件",ex:"This is a big advantage.",lv:1},
+    {en:"affect",cn:"v. 影响",ex:"The weather affects my mood.",lv:1},
+    {en:"agreement",cn:"n. 协议；一致",ex:"They reached an agreement.",lv:1},
+    {en:"amount",cn:"n. 数量；v. 总计",ex:"A large amount of money was spent.",lv:1},
+    {en:"analyze",cn:"v. 分析",ex:"We need to analyze the data.",lv:1},
+    {en:"apparent",cn:"adj. 明显的；表面的",ex:"The answer is apparent.",lv:1},
+    {en:"approach",cn:"v./n. 接近；方法",ex:"We need a new approach.",lv:1},
+    {en:"argue",cn:"v. 争论；主张",ex:"They argued about the plan.",lv:1},
+    {en:"attempt",cn:"v./n. 尝试",ex:"He attempted to climb the mountain.",lv:1},
+    {en:"authority",cn:"n. 权威；当局",ex:"He is an authority on this subject.",lv:1},
+    {en:"available",cn:"adj. 可用的；有空的",ex:"Is this seat available?",lv:1},
+    {en:"balance",cn:"n./v. 平衡",ex:"Keep a balance between work and life.",lv:1},
+    {en:"behavior",cn:"n. 行为；举止",ex:"His behavior surprised everyone.",lv:1},
+    {en:"benefit",cn:"n. 好处；v. 受益",ex:"Exercise benefits your health.",lv:1},
+    {en:"capable",cn:"adj. 有能力的",ex:"She is capable of doing it.",lv:1},
+    {en:"challenge",cn:"n./v. 挑战",ex:"This is a big challenge.",lv:1},
+    {en:"compare",cn:"v. 比较",ex:"Compare these two pictures.",lv:1},
+    {en:"complain",cn:"v. 抱怨；投诉",ex:"He always complains about the food.",lv:1},
+    {en:"concern",cn:"n./v. 关心；担忧",ex:"This is a matter of concern.",lv:1},
+    {en:"conclude",cn:"v. 得出结论；结束",ex:"Let me conclude my speech.",lv:1},
+    {en:"condition",cn:"n. 条件；状况",ex:"The road conditions are bad.",lv:1},
+    {en:"conduct",cn:"v./n. 进行；行为",ex:"Conduct a survey.",lv:1},
+    {en:"confident",cn:"adj. 自信的",ex:"She is confident about the exam.",lv:1},
+    {en:"confirm",cn:"v. 确认",ex:"Please confirm your reservation.",lv:1},
+    {en:"consequence",cn:"n. 后果；结果",ex:"He suffered the consequences.",lv:1},
+    {en:"consider",cn:"v. 考虑；认为",ex:"Consider all the options.",lv:1},
+    {en:"contain",cn:"v. 包含；容纳",ex:"This box contains 20 items.",lv:1},
+    {en:"continue",cn:"v. 继续",ex:"Please continue your work.",lv:1},
+    {en:"contribute",cn:"v. 贡献；投稿",ex:"He contributed to the project.",lv:1},
+    {en:"control",cn:"v./n. 控制",ex:"Control your temper.",lv:1},
+    {en:"create",cn:"v. 创造；创建",ex:"She created a beautiful painting.",lv:1},
+    {en:"current",cn:"adj. 当前的；n. 电流",ex:"The current situation is complex.",lv:1},
+    {en:"decide",cn:"v. 决定",ex:"I decided to go abroad.",lv:1},
+    {en:"decrease",cn:"v./n. 减少",ex:"The price decreased by 10%.",lv:1},
+    {en:"define",cn:"v. 定义",ex:"How do you define success?",lv:1},
+    {en:"demand",cn:"n./v. 需求；要求",ex:"The demand is increasing.",lv:1},
+    {en:"depend",cn:"v. 依靠；取决于",ex:"It depends on the weather.",lv:1},
+    {en:"describe",cn:"v. 描述",ex:"Describe what you saw.",lv:1},
+    {en:"design",cn:"v./n. 设计",ex:"She designed the building.",lv:1},
+    {en:"develop",cn:"v. 发展；开发",ex:"The city is developing fast.",lv:1},
+    {en:"difference",cn:"n. 差异",ex:"What's the difference?",lv:1},
+    {en:"difficult",cn:"adj. 困难的",ex:"This question is difficult.",lv:1},
+    {en:"discuss",cn:"v. 讨论",ex:"Let's discuss this problem.",lv:1},
+    {en:"distribute",cn:"v. 分配；分发",ex:"Distribute the books to students.",lv:1},
+    {en:"economy",cn:"n. 经济",ex:"The economy is growing.",lv:1},
+    {en:"educate",cn:"v. 教育",ex:"Education educates the mind.",lv:1},
+    {en:"effective",cn:"adj. 有效的",ex:"This is an effective method.",lv:1},
+    {en:"effort",cn:"n. 努力",ex:"He made a great effort.",lv:1},
+    {en:"element",cn:"n. 元素；要素",ex:"Oxygen is an element.",lv:1},
+    {en:"emphasize",cn:"v. 强调",ex:"He emphasized the importance.",lv:1},
+    {en:"enable",cn:"v. 使能够",ex:"This enables us to work faster.",lv:1},
+    {en:"encourage",cn:"v. 鼓励",ex:"The teacher encouraged the students.",lv:1},
+    {en:"environment",cn:"n. 环境",ex:"Protect the environment.",lv:1},
+    {en:"establish",cn:"v. 建立",ex:"The company was established in 1990.",lv:1},
+    {en:"estimate",cn:"v./n. 估计",ex:"Estimate the cost of the project.",lv:1},
+    {en:"evaluate",cn:"v. 评估",ex:"Evaluate the results carefully.",lv:1},
+    {en:"evidence",cn:"n. 证据",ex:"There is no evidence.",lv:1},
+    {en:"examine",cn:"v. 检查；考试",ex:"The doctor examined the patient.",lv:1},
+    {en:"example",cn:"n. 例子；榜样",ex:"Give me an example.",lv:1},
+    {en:"exist",cn:"v. 存在",ex:"Do aliens exist?",lv:1},
+    {en:"expand",cn:"v. 扩展；膨胀",ex:"The company plans to expand.",lv:1},
+    {en:"expect",cn:"v. 期望；预料",ex:"I expect to see you soon.",lv:1},
+    {en:"experience",cn:"n. 经验；经历",ex:"He has rich experience.",lv:1},
+    {en:"experiment",cn:"n./v. 实验",ex:"Do a science experiment.",lv:1},
+    {en:"explain",cn:"v. 解释",ex:"Explain the rules to me.",lv:1},
+    {en:"express",cn:"v. 表达",ex:"Express your feelings.",lv:1},
+    {en:"extend",cn:"v. 延伸；扩展",ex:"Extend the deadline.",lv:1},
+    {en:"factor",cn:"n. 因素",ex:"This is a key factor.",lv:1},
+    {en:"familiar",cn:"adj. 熟悉的",ex:"This place looks familiar.",lv:1},
+    {en:"feature",cn:"n. 特征；v. 以…为特色",ex:"The phone has many features.",lv:1},
+    {en:"figure",cn:"n. 数字；人物；v. 认为",ex:"I figured out the answer.",lv:1},
+    {en:"focus",cn:"v./n. 集中；焦点",ex:"Focus on your study.",lv:1},
+    {en:"foreign",cn:"adj. 外国的",ex:"She speaks a foreign language.",lv:1},
+    {en:"function",cn:"n. 功能；v. 运作",ex:"What is this function?",lv:1},
+    {en:"generate",cn:"v. 产生；发电",ex:"Solar panels generate electricity.",lv:1},
+    {en:"global",cn:"adj. 全球的",ex:"Global warming is a problem.",lv:1},
+    {en:"growth",cn:"n. 增长；成长",ex:"Economic growth is important.",lv:1},
+    {en:"identify",cn:"v. 识别；确认",ex:"Identify the main idea.",lv:1},
+    {en:"ignore",cn:"v. 忽视",ex:"Don't ignore the warning.",lv:1},
+    {en:"illustrate",cn:"v. 说明；画插图",ex:"This example illustrates the point.",lv:1},
+    {en:"impact",cn:"n./v. 影响；冲击",ex:"The impact was huge.",lv:1},
+    {en:"imply",cn:"v. 暗示",ex:"What do you imply?",lv:1},
+    {en:"improve",cn:"v. 改善；提高",ex:"I want to improve my English.",lv:1},
+    {en:"include",cn:"v. 包括",ex:"The price includes tax.",lv:1},
+    {en:"increase",cn:"v./n. 增加",ex:"The price increased.",lv:1},
+    {en:"indicate",cn:"v. 表明；指出",ex:"The data indicates a trend.",lv:1},
+    {en:"influence",cn:"n./v. 影响",ex:"She has a big influence on me.",lv:1},
+    {en:"inform",cn:"v. 通知",ex:"Please inform me of any changes.",lv:1},
+    {en:"initial",cn:"adj. 最初的",ex:"The initial results are good.",lv:1},
+    {en:"intend",cn:"v. 打算",ex:"I intend to travel abroad.",lv:1},
+    {en:"interest",cn:"n. 兴趣；利益",ex:"I have no interest in it.",lv:1},
+    {en:"interpret",cn:"v. 解释；翻译",ex:"How do you interpret this?",lv:1},
+    {en:"invest",cn:"v. 投资",ex:"Invest in your education.",lv:1},
+    {en:"involve",cn:"v. 涉及；包含",ex:"This task involves many people.",lv:1},
+    {en:"issue",cn:"n. 问题；期刊",ex:"This is an important issue.",lv:1},
+    {en:"judge",cn:"v./n. 判断；法官",ex:"Don't judge a book by its cover.",lv:1},
+    {en:"maintain",cn:"v. 维持；保养",ex:"Maintain a healthy lifestyle.",lv:1},
+    {en:"major",cn:"adj. 主要的；n. 专业",ex:"This is a major problem.",lv:1},
+    {en:"manage",cn:"v. 管理；设法",ex:"She manages the team well.",lv:1},
+    {en:"method",cn:"n. 方法",ex:"Try a different method.",lv:1},
+    {en:"occur",cn:"v. 发生；出现",ex:"The accident occurred at night.",lv:1},
+    {en:"offer",cn:"v./n. 提供；出价",ex:"He offered to help.",lv:1},
+    {en:"operate",cn:"v. 操作；经营",ex:"Do you know how to operate it?",lv:1},
+    {en:"opportunity",cn:"n. 机会",ex:"This is a great opportunity.",lv:1},
+    {en:"oppose",cn:"v. 反对",ex:"He opposed the plan.",lv:1},
+    {en:"organize",cn:"v. 组织；安排",ex:"Organize your thoughts.",lv:1},
+    {en:"participate",cn:"v. 参加",ex:"Participate in the activity.",lv:1},
+    {en:"particular",cn:"adj. 特定的；特别的",ex:"In this particular case.",lv:1},
+    {en:"percent",cn:"n. 百分比",ex:"Fifty percent passed.",lv:1},
+    {en:"perform",cn:"v. 执行；表演",ex:"Perform the experiment.",lv:1},
+    {en:"permit",cn:"v. 允许；n. 许可证",ex:"Smoking is not permitted.",lv:1},
+    {en:"phenomenon",cn:"n. 现象",ex:"This is a common phenomenon.",lv:1},
+    {en:"physical",cn:"adj. 身体的；物理的",ex:"Physical exercise is important.",lv:1},
+    {en:"policy",cn:"n. 政策",ex:"The government announced a new policy.",lv:1},
+    {en:"positive",cn:"adj. 积极的；正面的",ex:"Stay positive.",lv:1},
+    {en:"potential",cn:"adj. 潜在的；n. 潜力",ex:"He has great potential.",lv:1},
+    {en:"predict",cn:"v. 预测",ex:"Predict the weather.",lv:1},
+    {en:"prevent",cn:"v. 防止",ex:"Prevent the spread of disease.",lv:1},
+    {en:"previous",cn:"adj. 以前的",ex:"The previous owner was kind.",lv:1},
+    {en:"primary",cn:"adj. 主要的；初级的",ex:"Primary education is free.",lv:1},
+    {en:"principle",cn:"n. 原则；原理",ex:"It's a matter of principle.",lv:1},
+    {en:"private",cn:"adj. 私人的",ex:"This is my private room.",lv:1},
+    {en:"process",cn:"n. 过程；v. 处理",ex:"The process is simple.",lv:1},
+    {en:"produce",cn:"v. 生产；产生",ex:"The factory produces cars.",lv:1},
+    {en:"professional",cn:"adj. 专业的；n. 专业人士",ex:"Seek professional advice.",lv:1},
+    {en:"project",cn:"n. 项目；工程",ex:"The project is on schedule.",lv:1},
+    {en:"promote",cn:"v. 促进；推广",ex:"Promote healthy eating.",lv:1},
+    {en:"propose",cn:"v. 提议；求婚",ex:"He proposed a new plan.",lv:1},
+    {en:"prove",cn:"v. 证明",ex:"Prove your point.",lv:1},
+    {en:"provide",cn:"v. 提供",ex:"Provide more details.",lv:1},
+    {en:"publish",cn:"v. 出版；发表",ex:"She published a novel.",lv:1},
+    {en:"purchase",cn:"v./n. 购买",ex:"Purchase a ticket online.",lv:1},
+    {en:"purpose",cn:"n. 目的",ex:"What is the purpose of this?",lv:1},
+    {en:"pursue",cn:"v. 追求；追赶",ex:"Pursue your dreams.",lv:1},
+    {en:"quality",cn:"n. 质量；品质",ex:"Quality is more important.",lv:1},
+    {en:"quantity",cn:"n. 数量",ex:"A large quantity of goods.",lv:1},
+    {en:"range",cn:"n. 范围；v. 变化",ex:"A wide range of products.",lv:1},
+    {en:"realize",cn:"v. 意识到；实现",ex:"I realized my mistake.",lv:1},
+    {en:"recognize",cn:"v. 认出；承认",ex:"I recognized him immediately.",lv:1},
+    {en:"recommend",cn:"v. 推荐",ex:"I recommend this book.",lv:1},
+    {en:"reduce",cn:"v. 减少",ex:"Reduce, reuse, recycle.",lv:1},
+    {en:"reflect",cn:"v. 反映；反射",ex:"Reflect on your actions.",lv:1},
+    {en:"region",cn:"n. 地区",ex:"This region is famous for tea.",lv:1},
+    {en:"regulate",cn:"v. 调节；管理",ex:"Regulate the temperature.",lv:1},
+    {en:"reject",cn:"v. 拒绝",ex:"The proposal was rejected.",lv:1},
+    {en:"relate",cn:"v. 联系；叙述",ex:"How does this relate to that?",lv:1},
+    {en:"release",cn:"v./n. 释放；发布",ex:"Release the new version.",lv:1},
+    {en:"relevant",cn:"adj. 相关的",ex:"This is not relevant.",lv:1},
+    {en:"reliable",cn:"adj. 可靠的",ex:"He is a reliable person.",lv:1},
+    {en:"require",cn:"v. 需要；要求",ex:"This task requires patience.",lv:1},
+    {en:"research",cn:"n./v. 研究",ex:"Do research on this topic.",lv:1},
+    {en:"resource",cn:"n. 资源",ex:"Natural resources are limited.",lv:1},
+    {en:"respond",cn:"v. 回应",ex:"Respond to the email.",lv:1},
+    {en:"responsible",cn:"adj. 负责的",ex:"Be responsible for your actions.",lv:1},
+    {en:"result",cn:"n. 结果",ex:"The result was surprising.",lv:1},
+    {en:"reveal",cn:"v. 揭示；透露",ex:"Reveal the secret.",lv:1},
+    {en:"secure",cn:"adj. 安全的；v. 保护",ex:"Keep your password secure.",lv:1},
+    {en:"select",cn:"v. 选择",ex:"Select the best option.",lv:1},
+    {en:"separate",cn:"v./adj. 分开；单独的",ex:"Separate the good from the bad.",lv:1},
+    {en:"significant",cn:"adj. 重要的；显著的",ex:"A significant improvement.",lv:1},
+    {en:"similar",cn:"adj. 相似的",ex:"They look similar.",lv:1},
+    {en:"solution",cn:"n. 解决方案",ex:"Find a solution.",lv:1},
+    {en:"specific",cn:"adj. 具体的；特定的",ex:"Give me a specific example.",lv:1},
+    {en:"status",cn:"n. 状态；地位",ex:"Check the order status.",lv:1},
+    {en:"strategy",cn:"n. 策略",ex:"Develop a new strategy.",lv:1},
+    {en:"structure",cn:"n. 结构",ex:"The structure is clear.",lv:1},
+    {en:"succeed",cn:"v. 成功",ex:"I hope you succeed.",lv:1},
+    {en:"sufficient",cn:"adj. 足够的",ex:"Is the evidence sufficient?",lv:1},
+    {en:"suggest",cn:"v. 建议；暗示",ex:"I suggest we leave now.",lv:1},
+    {en:"supply",cn:"v./n. 供应",ex:"Supply and demand.",lv:1},
+    {en:"support",cn:"v./n. 支持",ex:"I support your decision.",lv:1},
+    {en:"suppose",cn:"v. 假设；认为",ex:"I suppose you are right.",lv:1},
+    {en:"survey",cn:"n./v. 调查",ex:"Conduct a survey.",lv:1},
+    {en:"survive",cn:"v. 幸存",ex:"Only three survived.",lv:1},
+    {en:"symbol",cn:"n. 象征；符号",ex:"The dove is a symbol of peace.",lv:1},
+    {en:"target",cn:"n. 目标；v. 瞄准",ex:"Reach the target.",lv:1},
+    {en:"technique",cn:"n. 技术；技巧",ex:"Learn a new technique.",lv:1},
+    {en:"technology",cn:"n. 技术",ex:"Technology changes our life.",lv:1},
+    {en:"tend",cn:"v. 倾向于",ex:"I tend to agree with you.",lv:1},
+    {en:"theory",cn:"n. 理论",ex:"In theory, it should work.",lv:1},
+    {en:"tradition",cn:"n. 传统",ex:"Follow the tradition.",lv:1},
+    {en:"transform",cn:"v. 转变",ex:"Transform waste into energy.",lv:1},
+    {en:"trend",cn:"n. 趋势",ex:"Follow the latest trend.",lv:1},
+    {en:"unique",cn:"adj. 独特的",ex:"Every person is unique.",lv:1},
+    {en:"universal",cn:"adj. 普遍的",ex:"It's a universal truth.",lv:1},
+    {en:"value",cn:"n. 价值",ex:"The value of education.",lv:1},
+    {en:"variety",cn:"n. 多样性；种类",ex:"A variety of choices.",lv:1},
+    {en:"vary",cn:"v. 变化",ex:"Prices vary greatly.",lv:1},
+    {en:"view",cn:"n. 观点；景色",ex:"In my view, it's correct.",lv:1},
+    {en:"violence",cn:"n. 暴力",ex:"Say no to violence.",lv:1},
+    {en:"vital",cn:"adj. 至关重要的",ex:"Water is vital for life.",lv:1},
+    // 高级 (level=2)
+    {en:"abundant",cn:"adj. 丰富的；充裕的",ex:"The area is abundant in resources.",lv:2},
+    {en:"accommodate",cn:"v. 容纳；适应",ex:"The hotel can accommodate 200 guests.",lv:2},
+    {en:"acknowledge",cn:"v. 承认；致谢",ex:"He acknowledged his mistake.",lv:2},
+    {en:"acquisition",cn:"n. 获得；收购",ex:"Language acquisition takes time.",lv:2},
+    {en:"adequate",cn:"adj. 足够的；适当的",ex:"Adequate sleep is important.",lv:2},
+    {en:"advocate",cn:"v./n. 提倡；倡导者",ex:"Advocate for equal rights.",lv:2},
+    {en:"aggregate",cn:"v./n. 合计；adj. 总计的",ex:"The aggregate score is 95.",lv:2},
+    {en:"alleviate",cn:"v. 减轻；缓解",ex:"Alleviate the pain.",lv:2},
+    {en:"ambiguous",cn:"adj. 模棱两可的",ex:"The answer is ambiguous.",lv:2},
+    {en:"analogy",cn:"n. 类比",ex:"Draw an analogy between A and B.",lv:2},
+    {en:"anticipate",cn:"v. 预期；期望",ex:"We anticipate a positive result.",lv:2},
+    {en:"appreciate",cn:"v. 欣赏；感激",ex:"I appreciate your help.",lv:2},
+    {en:"articulate",cn:"v. 清楚表达；adj. 善于表达的",ex:"Articulate your thoughts clearly.",lv:2},
+    {en:"aspire",cn:"v. 渴望；追求",ex:"She aspires to be a doctor.",lv:2},
+    {en:"authentic",cn:"adj. 真实的；正宗的",ex:"This is an authentic painting.",lv:2},
+    {en:"bias",cn:"n. 偏见",ex:"Avoid gender bias.",lv:2},
+    {en:"bureaucracy",cn:"n. 官僚主义",ex:"Too much bureaucracy slows progress.",lv:2},
+    {en:"catastrophe",cn:"n. 灾难",ex:"The earthquake was a catastrophe.",lv:2},
+    {en:"chronic",cn:"adj. 慢性的；长期的",ex:"He has chronic back pain.",lv:2},
+    {en:"coherent",cn:"adj. 连贯的",ex:"Write a coherent essay.",lv:2},
+    {en:"collaborate",cn:"v. 合作",ex:"Collaborate with your team.",lv:2},
+    {en:"commodity",cn:"n. 商品；日用品",ex:"Oil is a valuable commodity.",lv:2},
+    {en:"comprehensive",cn:"adj. 全面的",ex:"A comprehensive review.",lv:2},
+    {en:"compromise",cn:"n./v. 妥协",ex:"Reach a compromise.",lv:2},
+    {en:"conceive",cn:"v. 构想；怀孕",ex:"Conceive a plan.",lv:2},
+    {en:"consensus",cn:"n. 共识",ex:"Reach a consensus.",lv:2},
+    {en:"consolidate",cn:"v. 巩固；合并",ex:"Consolidate your knowledge.",lv:2},
+    {en:"contemplate",cn:"v. 沉思；打算",ex:"Contemplate the meaning of life.",lv:2},
+    {en:"controversy",cn:"n. 争论",ex:"The decision caused controversy.",lv:2},
+    {en:"conventional",cn:"adj. 传统的",ex:"Conventional medicine.",lv:2},
+    {en:"correlation",cn:"n. 相关性",ex:"There is a correlation between A and B.",lv:2},
+    {en:"credible",cn:"adj. 可信的",ex:"Is this source credible?",lv:2},
+    {en:"criterion",cn:"n. 标准（复数criteria）",ex:"What is the criterion for selection?",lv:2},
+    {en:"curiosity",cn:"n. 好奇心",ex:"Curiosity drives learning.",lv:2},
+    {en:"deficiency",cn:"n. 缺乏；缺陷",ex:"Vitamin deficiency.",lv:2},
+    {en:"deliberate",cn:"adj. 故意的；v. 仔细考虑",ex:"It was a deliberate choice.",lv:2},
+    {en:"dilemma",cn:"n. 困境",ex:"I'm in a dilemma.",lv:2},
+    {en:"diminish",cn:"v. 减少；贬低",ex:"The pain gradually diminished.",lv:2},
+    {en:"discrepancy",cn:"n. 差异；不一致",ex:"There is a discrepancy in the data.",lv:2},
+    {en:"disposition",cn:"n. 性情；倾向",ex:"She has a cheerful disposition.",lv:2},
+    {en:"disseminate",cn:"v. 传播",ex:"Disseminate information.",lv:2},
+    {en:"elaborate",cn:"v. 详细阐述；adj. 精心的",ex:"Elaborate on your answer.",lv:2},
+    {en:"elicit",cn:"v. 引出；诱出",ex:"Elicit a response.",lv:2},
+    {en:"empirical",cn:"adj. 经验的；实证的",ex:"Empirical evidence supports this.",lv:2},
+    {en:"encompass",cn:"v. 包含；包围",ex:"The course encompasses many topics.",lv:2},
+    {en:"endorse",cn:"v. 支持；赞同",ex:"I endorse this proposal.",lv:2},
+    {en:"entrepreneur",cn:"n. 企业家",ex:"She is a successful entrepreneur.",lv:2},
+    {en:"equivalent",cn:"adj./n. 等价的；等价物",ex:"It's equivalent to 100 yuan.",lv:2},
+    {en:"erode",cn:"v. 侵蚀",ex:"Wind erodes the rocks.",lv:2},
+    {en:"exacerbate",cn:"v. 加剧",ex:"The rain exacerbated the flooding.",lv:2},
+    {en:"exclusive",cn:"adj. 独有的；排他的",ex:"An exclusive interview.",lv:2},
+    {en:"explicit",cn:"adj. 明确的",ex:"Give explicit instructions.",lv:2},
+    {en:"exploit",cn:"v. 利用；开发",ex:"Exploit natural resources.",lv:2},
+    {en:"feasible",cn:"adj. 可行的",ex:"Is this plan feasible?",lv:2},
+    {en:"fluctuate",cn:"v. 波动",ex:"Prices fluctuate daily.",lv:2},
+    {en:"formidable",cn:"adj. 强大的；令人敬畏的",ex:"A formidable opponent.",lv:2},
+    {en:"foster",cn:"v. 培养；促进",ex:"Foster creativity in children.",lv:2},
+    {en:"fragment",cn:"n. 碎片；片段",ex:"A fragment of glass.",lv:2},
+    {en:"fundamental",cn:"adj. 基本的",ex:"A fundamental principle.",lv:2},
+    {en:"genuine",cn:"adj. 真正的；真诚的",ex:"A genuine diamond.",lv:2},
+    {en:"hierarchy",cn:"n. 等级制度",ex:"A strict hierarchy.",lv:2},
+    {en:"hypothesis",cn:"n. 假设",ex:"Test the hypothesis.",lv:2},
+    {en:"ideology",cn:"n. 意识形态",ex:"Political ideology.",lv:2},
+    {en:"imperative",cn:"adj. 必要的；n. 祈使句",ex:"It is imperative to act now.",lv:2},
+    {en:"incentive",cn:"n. 激励；动机",ex:"Financial incentive.",lv:2},
+    {en:"incorporate",cn:"v. 合并；包含",ex:"Incorporate new ideas.",lv:2},
+    {en:"indigenous",cn:"adj. 本地的；土著的",ex:"Indigenous people.",lv:2},
+    {en:"inevitable",cn:"adj. 不可避免的",ex:"Change is inevitable.",lv:2},
+    {en:"inherent",cn:"adj. 固有的",ex:"Inherent risks.",lv:2},
+    {en:"innovate",cn:"v. 创新",ex:"Innovate or die.",lv:2},
+    {en:"integrate",cn:"v. 整合；融入",ex:"Integrate theory with practice.",lv:2},
+    {en:"integrity",cn:"n. 正直；完整性",ex:"A person of integrity.",lv:2},
+    {en:"intermittent",cn:"adj. 间歇的",ex:"Intermittent rain.",lv:2},
+    {en:"intricate",cn:"adj. 复杂的",ex:"An intricate design.",lv:2},
+    {en:"intrinsic",cn:"adj. 内在的；本质的",ex:"Intrinsic value.",lv:2},
+    {en:"jurisdiction",cn:"n. 管辖权",ex:"Outside my jurisdiction.",lv:2},
+    {en:"legitimate",cn:"adj. 合法的；正当的",ex:"A legitimate claim.",lv:2},
+    {en:"magnitude",cn:"n. 巨大；重要性",ex:"The magnitude of the problem.",lv:2},
+    {en:"manipulate",cn:"v. 操纵；操作",ex:"Manipulate the data.",lv:2},
+    {en:"marginal",cn:"adj. 边缘的；微小的",ex:"A marginal improvement.",lv:2},
+    {en:"meticulous",cn:"adj. 一丝不苟的",ex:"Meticulous attention to detail.",lv:2},
+    {en:"mitigate",cn:"v. 减轻；缓和",ex:"Mitigate the damage.",lv:2},
+    {en:"narrative",cn:"n. 叙述；故事",ex:"A compelling narrative.",lv:2},
+    {en:"negligible",cn:"adj. 微不足道的",ex:"The effect is negligible.",lv:2},
+    {en:"norm",cn:"n. 规范；准则",ex:"Social norms.",lv:2},
+    {en:"notorious",cn:"adj. 臭名昭著的",ex:"A notorious criminal.",lv:2},
+    {en:"nurture",cn:"v./n. 培养；养育",ex:"Nurture young talent.",lv:2},
+    {en:"obscure",cn:"adj. 模糊的；v. 使模糊",ex:"An obscure reference.",lv:2},
+    {en:"optimal",cn:"adj. 最佳的",ex:"The optimal solution.",lv:2},
+    {en:"orient",cn:"v. 使适应；确定方向",ex:"Orient yourself to the new environment.",lv:2},
+    {en:"paradigm",cn:"n. 范式；典范",ex:"A paradigm shift.",lv:2},
+    {en:"paradox",cn:"n. 悖论",ex:"The paradox of choice.",lv:2},
+    {en:"perceive",cn:"v. 感知；理解",ex:"Perceive the world differently.",lv:2},
+    {en:"persistent",cn:"adj. 坚持的；持续的",ex:"A persistent effort.",lv:2},
+    {en:"perspective",cn:"n. 观点；视角",ex:"From a different perspective.",lv:2},
+    {en:"pertinent",cn:"adj. 相关的；切题的",ex:"Ask pertinent questions.",lv:2},
+    {en:"plausible",cn:"adj. 似乎合理的",ex:"A plausible explanation.",lv:2},
+    {en:"precedent",cn:"n. 先例",ex:"Set a precedent.",lv:2},
+    {en:"preliminary",cn:"adj. 初步的",ex:"Preliminary results.",lv:2},
+    {en:"prevalent",cn:"adj. 流行的；普遍的",ex:"A prevalent belief.",lv:2},
+    {en:"profound",cn:"adj. 深刻的",ex:"A profound impact.",lv:2},
+    {en:"proliferate",cn:"v. 激增；扩散",ex:"Social media has proliferated.",lv:2},
+    {en:"proximity",cn:"n. 接近；邻近",ex:"In close proximity.",lv:2},
+    {en:"rational",cn:"adj. 理性的",ex:"Make a rational decision.",lv:2},
+    {en:"redundant",cn:"adj. 多余的；冗余的",ex:"Redundant information.",lv:2},
+    {en:"resilient",cn:"adj. 有弹性的；适应力强的",ex:"Children are resilient.",lv:2},
+    {en:"rhetoric",cn:"n. 修辞；花言巧语",ex:"Political rhetoric.",lv:2},
+    {en:"scrutiny",cn:"n. 仔细审查",ex:"Under public scrutiny.",lv:2},
+    {en:"skeptical",cn:"adj. 怀疑的",ex:"I'm skeptical about this.",lv:2},
+    {en:"sophisticated",cn:"adj. 复杂的；老练的",ex:"Sophisticated technology.",lv:2},
+    {en:"spontaneous",cn:"adj. 自发的",ex:"A spontaneous reaction.",lv:2},
+    {en:"stagnant",cn:"adj. 停滞的",ex:"A stagnant economy.",lv:2},
+    {en:"substantial",cn:"adj. 大量的；实质的",ex:"A substantial amount.",lv:2},
+    {en:"subtle",cn:"adj. 微妙的；细微的",ex:"A subtle difference.",lv:2},
+    {en:"susceptible",cn:"adj. 易受影响的",ex:"Susceptible to disease.",lv:2},
+    {en:"synthesis",cn:"n. 合成；综合",ex:"A synthesis of ideas.",lv:2},
+    {en:"tangible",cn:"adj. 有形的；切实的",ex:"Tangible results.",lv:2},
+    {en:"tenacious",cn:"adj. 坚韧不拔的",ex:"A tenacious fighter.",lv:2},
+    {en:"threshold",cn:"n. 门槛；起点",ex:"The poverty threshold.",lv:2},
+    {en:"tolerant",cn:"adj. 容忍的",ex:"Be tolerant of differences.",lv:2},
+    {en:"undermine",cn:"v. 暗中破坏",ex:"Undermine someone's confidence.",lv:2},
+    {en:"versatile",cn:"adj. 多才多艺的",ex:"A versatile actor.",lv:2},
+    {en:"vulnerable",cn:"adj. 脆弱的",ex:"Vulnerable to attack.",lv:2}
+];
+var LEVEL_NAMES = ["初级","中级","高级"];
+
+// ==========================================
+//  全局状态
+// ==========================================
+var words = [];       // 所有单词 [{en,cn,ex,lv,id}]
+var progress = {};    // {id: {mastery:0-5, last:timestamp, studied:0, correct:0, wrong:0}}
+
+var curTab = 0;
+var libFilter = -1;   // -1=全部
+var learnIdx = 0;
+var learnList = [];
+var testType = 0;
+var testList = [];
+var testQIdx = 0;
+var testCorrect = 0, testWrong = 0;
+var testAnswered = false;
+var testResults = [];
+var addLevel = 0;
+var nextId = 1;
+var selectedIds = {};
+var learnFilter = -1;   // -1=全部
+
+// ==========================================
+//  初始化
+// ==========================================
+function loadData() {
+    try {
+        var w = localStorage.getItem('ima_words');
+        var p = localStorage.getItem('ima_progress');
+        var n = localStorage.getItem('ima_nextid');
+
+        if (w) {
+            words = JSON.parse(w);
+        } else {
+            words = [];
+            for (var i = 0; i < BUILT_IN.length; i++) {
+                words.push({en: BUILT_IN[i].en, cn: BUILT_IN[i].cn, ex: BUILT_IN[i].ex, lv: BUILT_IN[i].lv, id: i});
+            }
+            nextId = BUILT_IN.length;
+        }
+
+        if (p) progress = JSON.parse(p);
+        if (n) nextId = parseInt(n);
+    } catch(e) {
+        words = [];
+        for (var i = 0; i < BUILT_IN.length; i++) {
+            words.push({en: BUILT_IN[i].en, cn: BUILT_IN[i].cn, ex: BUILT_IN[i].ex, lv: BUILT_IN[i].lv, id: i});
+        }
+        nextId = BUILT_IN.length;
+        progress = {};
+    }
+}
+
+function saveData() {
+    try {
+        localStorage.setItem('ima_words', JSON.stringify(words));
+        localStorage.setItem('ima_progress', JSON.stringify(progress));
+        localStorage.setItem('ima_nextid', nextId);
+    } catch(e) {}
+}
+
+// ==========================================
+//  Tab 切换
+// ==========================================
+function switchTab(idx) {
+    curTab = idx;
+    var tabs = ['tabLib','tabLearn'];
+    for (var i=0;i<2;i++) {
+        document.getElementById(tabs[i]).classList.toggle('active', i===idx);
+        document.getElementById('nav'+i).classList.toggle('active', i===idx);
+    }
+    if (idx===0) renderLib();
+    if (idx===1) initLearn();
+}
+
+// ==========================================
+//  词库页
+// ==========================================
+function renderLib() {
+    // 标签
+    var thtml = '<span class="tag'+(libFilter===-1?' active':'')+'" onclick="filterLib(-1)">全部</span>';
+    for (var i=0;i<3;i++) thtml += '<span class="tag'+(libFilter===i?' active':'')+'" onclick="filterLib('+i+')">'+LEVEL_NAMES[i]+'</span>';
+    thtml += '<span class="tag'+(libFilter===3?' active':'')+'" onclick="filterLib(3)">自定义</span>';
+    document.getElementById('libTags').innerHTML = thtml;
+
+    // 操作按钮
+    var list = getFilteredWords();
+    var selCount = getSelectedCount();
+    var actHtml = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">';
+    actHtml += '<span style="font-size:14px;color:#888;" id="libCount">共 '+list.length+' 个单词</span>';
+    actHtml += '<span>';
+    actHtml += '<button class="btn btn-outline btn-sm" onclick="selectAll()" style="margin-right:4px;">全选</button>';
+    actHtml += '<button class="btn btn-outline btn-sm" onclick="deselectAll()" style="margin-right:6px;">取消</button>';
+    actHtml += '<button class="btn btn-red btn-sm" onclick="deleteSelected()" style="margin-right:6px;">删除</button>';
+    actHtml += '<button class="btn btn-outline btn-sm" onclick="showBatchModal()" style="margin-right:6px;">批量添加</button>';
+    actHtml += '<button class="btn btn-green btn-sm" onclick="showAddModal()">+ 添加</button>';
+    actHtml += '</span></div>';
+    document.getElementById('libActions').innerHTML = actHtml;
+
+    // 列表
+    var html = '';
+    for (var i=0;i<list.length;i++) {
+        var w = list[i];
+        var p = progress[w.id] || {mastery:0};
+        var st = '';
+        for (var s=0;s<5;s++) st += s < p.mastery ? '★' : '☆';
+        var checked = selectedIds[w.id] ? ' checked' : '';
+        var selectedCls = selectedIds[w.id] ? ' word-item-selected' : '';
+        html += '<div class="word-item'+selectedCls+'">';
+        html += '<input type="checkbox"'+checked+' onclick="event.stopPropagation();toggleSelect('+w.id+')" style="margin-right:10px;accent-color:#43a047;width:18px;height:18px;cursor:pointer;">';
+        html += '<div class="en">'+w.en+'</div>';
+        html += '<div class="cn">'+w.cn+'</div>';
+        html += '<div class="stars">'+st+'</div>';
+        html += '</div>';
+    }
+    document.getElementById('libList').innerHTML = html || '<div class="empty"><div class="e-icon">📭</div>暂无单词</div>';
+
+    // 底部选择栏
+    updateSelectBar();
+}
+
+function getFilteredWords() {
+    if (libFilter === -1) return words;
+    if (libFilter === 3) return words.filter(function(w) { return w.id >= BUILT_IN.length; });
+    return words.filter(function(w) { return w.lv === libFilter; });
+}
+
+function filterLib(f) { libFilter = f; renderLib(); }
+
+function toggleSelect(id) {
+    if (selectedIds[id]) { delete selectedIds[id]; }
+    else { selectedIds[id] = true; }
+    renderLib();
+}
+
+function selectAll() {
+    var list = getFilteredWords();
+    for (var i=0;i<list.length;i++) selectedIds[list[i].id] = true;
+    renderLib();
+}
+
+function deselectAll() {
+    selectedIds = {};
+    renderLib();
+}
+
+function deleteSelected() {
+    var n = getSelectedCount();
+    if (n === 0) { toast('请先选择要删除的单词'); return; }
+    if (!confirm('确定删除选中的 ' + n + ' 个单词？')) return;
+    words = words.filter(function(w) { return !selectedIds[w.id]; });
+    for (var k in selectedIds) { delete progress[k]; }
+    selectedIds = {};
+    saveData();
+    renderLib();
+    toast('已删除 ' + n + ' 个单词');
+}
+
+function getSelectedCount() {
+    var c = 0;
+    for (var k in selectedIds) c++;
+    return c;
+}
+
+function updateSelectBar() {
+    var n = getSelectedCount();
+    var html = '<div class="select-bar">';
+    html += '<span class="select-info">已选 <b>'+n+'</b> 个单词';
+    if (n > 0 && n < 10) html += '（至少选 10 个）';
+    html += '</span>';
+    html += '<button class="btn btn-green btn-sm'+(n<10?' btn-disabled':'')+'" '+(n>=10?'onclick="showTestTypeModal()"':'')+'">开始测试</button>';
+    html += '</div>';
+    document.getElementById('selectBar').innerHTML = html;
+}
+
+// ==========================================
+//  添加单词
+// ==========================================
+function showAddModal() {
+    document.getElementById('addEn').value = '';
+    document.getElementById('addCn').value = '';
+    document.getElementById('addEx').value = '';
+    addLevel = 0;
+    for (var i=0;i<3;i++) document.getElementById('al'+i).classList.toggle('active', i===0);
+    document.getElementById('addModal').classList.add('show');
+}
+function closeAddModal() { document.getElementById('addModal').classList.remove('show'); }
+function setAddLevel(l) {
+    addLevel = l;
+    for (var i=0;i<3;i++) document.getElementById('al'+i).classList.toggle('active', i===l);
+}
+function addWord() {
+    var en = document.getElementById('addEn').value.trim();
+    var cn = document.getElementById('addCn').value.trim();
+    var ex = document.getElementById('addEx').value.trim();
+    if (!en || !cn) { toast('请填写英文和中文释义'); return; }
+    words.push({en:en, cn:cn, ex:ex||'', lv:addLevel, id:nextId++});
+    saveData();
+    closeAddModal();
+    renderLib();
+    toast('添加成功！');
+}
+
+// ==========================================
+//  批量添加
+// ==========================================
+var batchLevel = 0;
+
+function showBatchModal() {
+    document.getElementById('batchText').value = '';
+    document.getElementById('batchPreview').textContent = '';
+    batchLevel = 0;
+    for (var i=0;i<3;i++) document.getElementById('bl'+i).classList.toggle('active', i===0);
+    document.getElementById('batchModal').classList.add('show');
+    document.getElementById('batchText').addEventListener('input', previewBatch);
+}
+function closeBatchModal() {
+    document.getElementById('batchModal').classList.remove('show');
+    document.getElementById('batchText').removeEventListener('input', previewBatch);
+}
+function setBatchLevel(l) {
+    batchLevel = l;
+    for (var i=0;i<3;i++) document.getElementById('bl'+i).classList.toggle('active', i===l);
+}
+
+function previewBatch() {
+    var lines = parseBatchLines();
+    var valid = 0, invalid = 0;
+    for (var i=0;i<lines.length;i++) {
+        if (lines[i].en && lines[i].cn) valid++; else invalid++;
+    }
+    var msg = '';
+    if (lines.length > 0) {
+        msg = '识别到 '+valid+' 个有效单词';
+        if (invalid > 0) msg += '，'+invalid+' 行格式有误将跳过';
+    }
+    document.getElementById('batchPreview').textContent = msg;
+}
+
+function parseBatchLines() {
+    var text = document.getElementById('batchText').value.trim();
+    if (!text) return [];
+    var lines = text.split('\n');
+    var result = [];
+    for (var i=0;i<lines.length;i++) {
+        var line = lines[i].trim();
+        if (!line) continue;
+        var parts = line.split('|');
+        var en = '', cn = '', ex = '';
+        if (parts.length >= 1) en = parts[0].trim();
+        if (parts.length >= 2) cn = parts[1].trim();
+        if (parts.length >= 3) ex = parts[2].trim();
+        result.push({en:en, cn:cn, ex:ex});
+    }
+    return result;
+}
+
+function batchImport() {
+    var lines = parseBatchLines();
+    if (lines.length === 0) { toast('请输入单词'); return; }
+    var count = 0;
+    for (var i=0;i<lines.length;i++) {
+        var item = lines[i];
+        if (!item.en || !item.cn) continue;
+        // 检查重复
+        var dup = false;
+        for (var j=0;j<words.length;j++) {
+            if (words[j].en.toLowerCase() === item.en.toLowerCase()) { dup = true; break; }
+        }
+        if (dup) continue;
+        words.push({en:item.en, cn:item.cn, ex:item.ex||'', lv:batchLevel, id:nextId++});
+        count++;
+    }
+    saveData();
+    closeBatchModal();
+    renderLib();
+    if (count > 0) toast('成功导入 '+count+' 个单词！');
+    else toast('没有新单词可导入（可能已存在）');
+}
+
+// ==========================================
+//  学习页
+// ==========================================
+function initLearn() {
+    // 标签
+    var thtml = '<span class="tag'+(learnFilter===-1?' active':'')+'" onclick="filterLearn(-1)">全部</span>';
+    for (var i=0;i<3;i++) thtml += '<span class="tag'+(learnFilter===i?' active':'')+'" onclick="filterLearn('+i+')">'+LEVEL_NAMES[i]+'</span>';
+    thtml += '<span class="tag'+(learnFilter===3?' active':'')+'" onclick="filterLearn(3)">自定义</span>';
+    document.getElementById('learnTags').innerHTML = thtml;
+
+    // 筛选
+    var filtered;
+    if (learnFilter === -1) filtered = words.slice();
+    else if (learnFilter === 3) filtered = words.filter(function(w){ return w.id >= BUILT_IN.length; });
+    else filtered = words.filter(function(w){ return w.lv === learnFilter; });
+
+    // 按掌握度排序，低的在前
+    learnList = filtered.sort(function(a,b) {
+        var pa = progress[a.id] || {mastery:0};
+        var pb = progress[b.id] || {mastery:0};
+        return pa.mastery - pb.mastery;
+    });
+    learnIdx = 0;
+    showLearnCard();
+}
+
+function filterLearn(f) { learnFilter = f; initLearn(); }
+
+function showLearnCard() {
+    if (learnList.length === 0) {
+        document.getElementById('fcWord').textContent = '暂无单词';
+        document.getElementById('fcMeaning').textContent = '';
+        document.getElementById('fcExample').textContent = '';
+        return;
+    }
+    var w = learnList[learnIdx];
+    var p = progress[w.id] || {mastery:0};
+    document.getElementById('fcWord').textContent = w.en;
+    document.getElementById('fcMeaning').textContent = w.cn;
+    document.getElementById('fcExample').textContent = w.ex || '';
+    document.getElementById('flashcard').classList.remove('flipped');
+    document.getElementById('learnIdx').textContent = (learnIdx+1)+' / '+learnList.length;
+    document.getElementById('learnProg').style.width = ((learnIdx+1)/learnList.length*100)+'%';
+    document.getElementById('learnMode').textContent = LEVEL_NAMES[w.lv]+' · 掌握度 '+p.mastery+'/5';
+    // 掌握度按钮
+    var bhtml = '';
+    for (var i=1;i<=5;i++) bhtml += '<button class="mastery-btn'+(p.mastery===i?' active':'')+'" onclick="setMastery('+i+')">'+i+'</button>';
+    document.getElementById('masteryBtns').innerHTML = bhtml;
+}
+
+function flipCard() {
+    document.getElementById('flashcard').classList.toggle('flipped');
+}
+
+function learnNext() {
+    if (learnList.length===0) return;
+    learnIdx = (learnIdx+1) % learnList.length;
+    showLearnCard();
+}
+function learnPrev() {
+    if (learnList.length===0) return;
+    learnIdx = (learnIdx-1+learnList.length) % learnList.length;
+    showLearnCard();
+}
+
+function openDict() {
+    if (learnList.length===0) return;
+    var w = learnList[learnIdx];
+    window.open('https://dict.youdao.com/w/' + encodeURIComponent(w.en), '_blank');
+}
+
+function setMastery(level) {
+    var w = learnList[learnIdx];
+    if (!progress[w.id]) progress[w.id] = {mastery:0, last:0, studied:0, correct:0, wrong:0};
+    progress[w.id].mastery = level;
+    progress[w.id].last = Date.now();
+    progress[w.id].studied++;
+    saveData();
+    showLearnCard();
+    toast('掌握度设为 '+level+' 星');
+}
+
+// ==========================================
+//  测试
+// ==========================================
+function setTestType(t) {
+    testType = t;
+    for (var i=0;i<4;i++) document.getElementById('tt'+i).classList.toggle('active', i===t);
+}
+
+function showTestTypeModal() {
+    testType = 0;
+    for (var i=0;i<4;i++) document.getElementById('tt'+i).classList.toggle('active', i===0);
+    document.getElementById('testTypeModal').classList.add('show');
+}
+
+function closeTestTypeModal() {
+    document.getElementById('testTypeModal').classList.remove('show');
+}
+
+function confirmStartTest() {
+    closeTestTypeModal();
+    startTest();
+}
+
+function resetTest() {
+    document.getElementById('testArea').style.display = 'none';
+    document.getElementById('testResult').style.display = 'none';
+    document.getElementById('libActions').style.display = '';
+    document.getElementById('libList').style.display = '';
+    document.getElementById('selectBar').style.display = '';
+    renderLib();
+}
+
+function startTest() {
+    var pool = [];
+    for (var i=0;i<words.length;i++) {
+        if (selectedIds[words[i].id]) pool.push(words[i]);
+    }
+    if (pool.length < 10) { toast('请至少选择10个单词'); return; }
+    shuffle(pool);
+    testList = pool;
+    testQIdx = 0; testCorrect = 0; testWrong = 0; testAnswered = false; testResults = [];
+    document.getElementById('libActions').style.display = 'none';
+    document.getElementById('libList').style.display = 'none';
+    document.getElementById('selectBar').style.display = 'none';
+    document.getElementById('testArea').style.display = '';
+    document.getElementById('testResult').style.display = 'none';
+    showQuestion();
+}
+
+function showQuestion() {
+    if (testQIdx >= testList.length) { showTestResult(); return; }
+    testAnswered = false;
+    var w = testList[testQIdx];
+    document.getElementById('testIdx').textContent = '第 '+(testQIdx+1)+' 题';
+    document.getElementById('testScore').textContent = '正确: '+testCorrect+' | 错误: '+testWrong;
+    document.getElementById('testProg').style.width = ((testQIdx)/testList.length*100)+'%';
+    document.getElementById('testNextBtn').style.display = 'none';
+    document.getElementById('testFeedback').innerHTML = '';
+
+    if (testType === 0) {
+        // 英译中：显示英文，选中文
+        var opts = getOptions(w, 'cn');
+        var html = '<div class="question-card"><div class="q-label">选出正确的中文释义</div><div class="q-word">'+w.en+'</div></div>';
+        html += '<div class="options">';
+        for (var i=0;i<opts.length;i++) {
+            html += '<button class="opt-btn" onclick="checkOpt(this,'+i+','+JSON.stringify(opts[i].correct)+')">'+opts[i].text+'</button>';
+        }
+        html += '</div>';
+        document.getElementById('testContent').innerHTML = html;
+    } else if (testType === 1) {
+        // 中译英：显示中文，选英文
+        var opts = getOptions(w, 'en');
+        var html = '<div class="question-card"><div class="q-label">选出正确的英文单词</div><div class="q-word">'+w.cn+'</div></div>';
+        html += '<div class="options">';
+        for (var i=0;i<opts.length;i++) {
+            html += '<button class="opt-btn" onclick="checkOpt(this,'+i+','+JSON.stringify(opts[i].correct)+')">'+opts[i].text+'</button>';
+        }
+        html += '</div>';
+        document.getElementById('testContent').innerHTML = html;
+    } else if (testType === 2) {
+        // 拼写测试
+        var html = '<div class="question-card"><div class="q-label">根据释义拼写单词</div><div class="q-word">'+w.cn+'</div></div>';
+        html += '<div class="question-card"><input class="spell-input" id="spellInput" placeholder="输入英文单词..." autocomplete="off">';
+        html += '<button class="btn btn-green btn-block spell-check" onclick="checkSpell()">确认</button></div>';
+        document.getElementById('testContent').innerHTML = html;
+        setTimeout(function(){ document.getElementById('spellInput').focus(); }, 100);
+    } else {
+        // 判断题
+        var isMatch = Math.random() > 0.5;
+        var showCn = isMatch ? w.cn : getRandomWrong(w, 'cn').cn;
+        var html = '<div class="question-card"><div class="q-label">判断以下单词和释义是否匹配</div>';
+        html += '<div class="q-word">'+w.en+'</div><div class="q-meaning">'+showCn+'</div></div>';
+        html += '<div class="options">';
+        html += '<button class="opt-btn" onclick="checkJudge(this,'+(isMatch?'true':'false')+','+'true)">✓ 正确</button>';
+        html += '<button class="opt-btn" onclick="checkJudge(this,'+(isMatch?'true':'false')+','+'false)">✗ 错误</button>';
+        html += '</div>';
+        document.getElementById('testContent').innerHTML = html;
+    }
+}
+
+function getOptions(w, field) {
+    var opts = [{text:w[field], correct:true}];
+    var pool = words.filter(function(x){return x.id!==w.id;});
+    shuffle(pool);
+    for (var i=0;i<3 && i<pool.length;i++) {
+        opts.push({text:pool[i][field], correct:false});
+    }
+    shuffle(opts);
+    return opts;
+}
+
+function getRandomWrong(w, field) {
+    var pool = words.filter(function(x){return x.id!==w.id;});
+    return pool[Math.floor(Math.random()*pool.length)];
+}
+
+function checkOpt(btn, idx, correct) {
+    if (testAnswered) return;
+    testAnswered = true;
+    var w = testList[testQIdx];
+    if (!progress[w.id]) progress[w.id] = {mastery:0,last:0,studied:0,correct:0,wrong:0};
+
+    var btns = btn.parentElement.querySelectorAll('.opt-btn');
+    for (var i=0;i<btns.length;i++) btns[i].style.pointerEvents = 'none';
+
+    if (correct) {
+        btn.classList.add('correct');
+        testCorrect++;
+        progress[w.id].correct++;
+        showFB(true);
+        testResults.push({w:w, correct:true});
+    } else {
+        btn.classList.add('wrong');
+        testWrong++;
+        progress[w.id].wrong++;
+        // 高亮正确答案
+        for (var i=0;i<btns.length;i++) {
+            if (btns[i].textContent === (testType===0 ? testList[testQIdx].cn : testList[testQIdx].en)) {
+                btns[i].classList.add('correct');
+            }
+        }
+        showFB(false, (testType===0?w.cn:w.en));
+        testResults.push({w:w, correct:false});
+    }
+    progress[w.id].last = Date.now();
+    saveData();
+    document.getElementById('testNextBtn').style.display = '';
+}
+
+function checkSpell() {
+    if (testAnswered) return;
+    testAnswered = true;
+    var w = testList[testQIdx];
+    var input = document.getElementById('spellInput');
+    var userAns = input.value.trim().toLowerCase();
+    var correctAns = w.en.toLowerCase();
+    if (!progress[w.id]) progress[w.id] = {mastery:0,last:0,studied:0,correct:0,wrong:0};
+
+    if (userAns === correctAns) {
+        input.classList.add('correct');
+        testCorrect++;
+        progress[w.id].correct++;
+        showFB(true);
+        testResults.push({w:w, correct:true});
+    } else {
+        input.classList.add('wrong');
+        testWrong++;
+        progress[w.id].wrong++;
+        showFB(false, w.en);
+        testResults.push({w:w, correct:false});
+    }
+    progress[w.id].last = Date.now();
+    saveData();
+    document.getElementById('testNextBtn').style.display = '';
+}
+
+function checkJudge(btn, shouldBeCorrect, userSaid) {
+    if (testAnswered) return;
+    testAnswered = true;
+    var w = testList[testQIdx];
+    if (!progress[w.id]) progress[w.id] = {mastery:0,last:0,studied:0,correct:0,wrong:0};
+
+    var btns = btn.parentElement.querySelectorAll('.opt-btn');
+    for (var i=0;i<btns.length;i++) btns[i].style.pointerEvents = 'none';
+
+    var isCorrect = (shouldBeCorrect === (userSaid==='true'));
+    if (isCorrect) {
+        btn.classList.add('correct');
+        testCorrect++;
+        progress[w.id].correct++;
+        showFB(true);
+        testResults.push({w:w, correct:true});
+    } else {
+        btn.classList.add('wrong');
+        testWrong++;
+        progress[w.id].wrong++;
+        showFB(false);
+        testResults.push({w:w, correct:false});
+    }
+    progress[w.id].last = Date.now();
+    saveData();
+    document.getElementById('testNextBtn').style.display = '';
+}
+
+function showFB(correct, ans) {
+    var html = '<div class="result-feedback '+(correct?'correct-fb':'wrong-fb')+'">';
+    html += correct ? '✓ 回答正确！' : '✗ 回答错误！';
+    if (ans) html += ' 正确答案：'+ans;
+    html += '</div>';
+    document.getElementById('testFeedback').innerHTML = html;
+}
+
+function nextQuestion() {
+    testQIdx++;
+    showQuestion();
+}
+
+function showTestResult() {
+    document.getElementById('testArea').style.display = 'none';
+    document.getElementById('testResult').style.display = '';
+    var total = testCorrect + testWrong;
+    var rate = total > 0 ? Math.round(testCorrect/total*100) : 0;
+    var html = '<div class="card" style="text-align:center;padding:30px;">';
+    html += '<div style="font-size:48px;margin-bottom:10px;">'+(rate>=80?'🎉':rate>=60?'👍':'💪')+'</div>';
+    html += '<h2 style="margin-bottom:16px;">测试完成！</h2>';
+    html += '<div style="font-size:18px;margin-bottom:8px;">正确率：<span style="color:#43a047;font-weight:bold;">'+rate+'%</span></div>';
+    html += '<div style="font-size:14px;color:#888;margin-bottom:20px;">正确 '+testCorrect+' 题 | 错误 '+testWrong+' 题 | 共 '+total+' 题</div>';
+    html += '<button class="btn btn-green" onclick="startTest()">再来一轮</button> ';
+    html += '<button class="btn btn-outline" onclick="resetTest()">返回词库</button>';
+    html += '</div>';
+
+    // 答题明细
+    if (testResults.length > 0) {
+        html += '<div class="card" style="margin-top:12px;">';
+        html += '<h3 style="margin-bottom:12px;font-size:15px;color:#555;">答题明细</h3>';
+        for (var i=0;i<testResults.length;i++) {
+            var r = testResults[i];
+            var icon = r.correct ? '<span style="color:#43a047;font-weight:bold;">✓</span>' : '<span style="color:#e53935;font-weight:bold;">✗</span>';
+            var bg = r.correct ? '#f1f8f1' : '#fff5f5';
+            html += '<div style="display:flex;align-items:center;padding:8px 10px;border-radius:8px;margin-bottom:4px;background:'+bg+';">';
+            html += '<span style="width:24px;">'+icon+'</span>';
+            html += '<span style="font-weight:bold;color:#2e7d32;width:100px;">'+r.w.en+'</span>';
+            html += '<span style="font-size:13px;color:#555;">'+r.w.cn+'</span>';
+            html += '</div>';
+        }
+        html += '</div>';
+    }
+
+    document.getElementById('testResult').innerHTML = html;
+}
+
+function shuffle(arr) {
+    for (var i=arr.length-1;i>0;i--) {
+        var j = Math.floor(Math.random()*(i+1));
+        var t = arr[i]; arr[i]=arr[j]; arr[j]=t;
+    }
+}
+
+// ==========================================
+//  Toast
+// ==========================================
+function toast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(function(){ el.classList.remove('show'); }, 1800);
+}
+
+// ==========================================
+//  启动
+// ==========================================
+loadData();
+renderLib();
+</script>
+</body>
+</html>
